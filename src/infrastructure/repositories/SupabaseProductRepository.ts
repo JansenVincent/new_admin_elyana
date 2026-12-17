@@ -30,6 +30,7 @@ import type {
 import { getSupabaseServerClient } from "@/infrastructure/supabase/serverClient";
 import {
   DELETE_PRODUCT_ERROR_MESSAGE,
+  DUPLICATE_BARCODE_MESSAGE,
   HARGA_TABLE,
   HISTORI_HARGA_TABLE,
   HISTORI_KELUAR_TABLE,
@@ -189,6 +190,34 @@ export class SupabaseProductRepository implements ProductRepository {
   }
 
   /**
+   * Memeriksa apakah teks barcode sudah ada di kolom barcode Admin_Ely_Product.
+   */
+  async isBarcodeTaken(barcode: string): Promise<{
+    success: boolean;
+    exists?: boolean;
+    error?: string;
+  }> {
+    try {
+      const supabase = getSupabaseServerClient();
+      const { data, error } = await supabase
+        .from(PRODUCT_TABLE)
+        .select("product_id")
+        .eq("barcode", barcode.trim())
+        .limit(1);
+
+      if (error) {
+        return { success: false, error: error.message };
+      }
+
+      return { success: true, exists: (data?.length ?? 0) > 0 };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Terjadi kesalahan tidak terduga";
+      return { success: false, error: message };
+    }
+  }
+
+  /**
    * Menyimpan data Input Barang secara serial dengan rollback jika salah satu insert gagal.
    */
   async saveInputBarang(
@@ -201,6 +230,16 @@ export class SupabaseProductRepository implements ProductRepository {
 
     try {
       const supabase = getSupabaseServerClient();
+      const barcodeCheck = await this.isBarcodeTaken(input.barcode);
+
+      if (!barcodeCheck.success) {
+        return { success: false, error: barcodeCheck.error };
+      }
+
+      if (barcodeCheck.exists) {
+        return { success: false, error: DUPLICATE_BARCODE_MESSAGE };
+      }
+
       const now = new Date();
       let savedSlugId = "";
 

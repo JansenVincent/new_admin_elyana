@@ -41,6 +41,26 @@ export class ProductService {
   }
 
   /**
+   * Memeriksa apakah teks barcode sudah tersimpan di Admin_Ely_Product.
+   */
+  async isBarcodeTaken(barcode: string): Promise<{
+    success: boolean;
+    exists?: boolean;
+    error?: string;
+  }> {
+    const searchParams = new URLSearchParams({ barcode: barcode.trim() });
+    const response = await fetch(
+      `/api/products/barcode?${searchParams.toString()}`
+    );
+
+    return (await response.json()) as {
+      success: boolean;
+      exists?: boolean;
+      error?: string;
+    };
+  }
+
+  /**
    * Menyimpan data Input Barang melalui API server-side.
    */
   async saveInputBarang(input: {

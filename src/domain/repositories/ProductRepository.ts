@@ -34,6 +34,15 @@ export interface ProductRepository {
   }>;
 
   /**
+   * Memeriksa apakah teks barcode sudah tersimpan di Admin_Ely_Product.
+   */
+  isBarcodeTaken(barcode: string): Promise<{
+    success: boolean;
+    exists?: boolean;
+    error?: string;
+  }>;
+
+  /**
    * Menyimpan data Input Barang secara serial ke beberapa tabel terkait.
    */
   saveInputBarang(input: SaveInputBarangInput): Promise<SaveInputBarangResult>;

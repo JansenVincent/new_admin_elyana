@@ -12,6 +12,7 @@ import CustomSelect from "@/presentation/components/ui/CustomSelect";
 import ConfirmDialog from "@/presentation/components/ui/ConfirmDialog";
 import ErrorPopup from "@/presentation/components/ui/ErrorPopup";
 import LoadingOverlay from "@/presentation/components/ui/LoadingOverlay";
+import WarningDialog from "@/presentation/components/ui/WarningDialog";
 import { useAuthSession } from "@/shared/hooks/useAuthSession";
 import {
   areAllCustomersPaired,
@@ -20,6 +21,7 @@ import {
 } from "@/shared/hooks/useBlurFieldValidation";
 import {
   CURRENCY_OPTIONS,
+  DUPLICATE_BARCODE_MESSAGE,
   MAX_KETERANGAN_LENGTH,
   MAX_SATUAN_BARANG_LENGTH,
   PRODUCT_JENIS_OPTIONS,
@@ -105,6 +107,9 @@ export default function InputStockForm() {
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [showScanDialog, setShowScanDialog] = useState(false);
+  const [showDuplicateBarcodeWarning, setShowDuplicateBarcodeWarning] =
+    useState(false);
+  const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
   const {
     handleFieldBlur,
     getFieldError,
@@ -295,12 +300,39 @@ export default function InputStockForm() {
   }, [currentStep]);
 
   /**
-   * Menyimpan hasil scan ke textfield lalu menutup popup.
+   * Memeriksa barcode hasil scan, lalu mengisi textfield jika belum pernah disimpan.
    */
-  const handleBarcodeScanned = useCallback((value: string) => {
-    setBarcode(value.trim());
+  const handleBarcodeScanned = useCallback(async (value: string) => {
+    const barcodeValue = value.trim();
     setShowScanDialog(false);
+    setIsCheckingBarcode(true);
+
+    const result = await productService.isBarcodeTaken(barcodeValue);
+
+    setIsCheckingBarcode(false);
+
+    if (!result.success) {
+      setErrorMessage(result.error ?? "Gagal memeriksa barcode");
+      setShowErrorPopup(true);
+      setShowScanDialog(true);
+      return;
+    }
+
+    if (result.exists) {
+      setShowDuplicateBarcodeWarning(true);
+      return;
+    }
+
+    setBarcode(barcodeValue);
   }, []);
+
+  /**
+   * Menutup peringatan barcode duplikat lalu membuka kembali popup scan.
+   */
+  function handleDuplicateBarcodeOk() {
+    setShowDuplicateBarcodeWarning(false);
+    setShowScanDialog(true);
+  }
 
   /**
    * Menutup popup scan dan kembali ke step Input Harga.
@@ -433,6 +465,7 @@ export default function InputStockForm() {
     setPriceRows([]);
     setBarcode("");
     setShowScanDialog(false);
+    setShowDuplicateBarcodeWarning(false);
     resetValidation();
     setPriceRowErrors({});
     setBlurredPriceFields({});
@@ -957,10 +990,19 @@ export default function InputStockForm() {
       </section>
 
       <BarcodeScanDialog
-        visible={showScanDialog && currentStep === 4}
+        visible={showScanDialog && currentStep === 4 && !isCheckingBarcode}
         onScanned={handleBarcodeScanned}
         actionLabel="Kembali"
         onAction={handleScanBackToPrice}
+      />
+
+      <WarningDialog
+        visible={showDuplicateBarcodeWarning}
+        message={DUPLICATE_BARCODE_MESSAGE}
+        primaryLabel="OK"
+        hideCloseButton
+        onPrimaryAction={handleDuplicateBarcodeOk}
+        onClose={handleDuplicateBarcodeOk}
       />
 
       <ConfirmDialog
@@ -977,7 +1019,7 @@ export default function InputStockForm() {
         onClose={() => setShowErrorPopup(false)}
       />
 
-      <LoadingOverlay visible={isSaving} />
+      <LoadingOverlay visible={isSaving || isCheckingBarcode} />
 
       {showSuccess && (
         <div

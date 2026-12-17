@@ -139,6 +139,10 @@ export const INPUT_BARANG_ERROR_BARCODE_BUCKET =
 export const INPUT_BARANG_ERROR_BARCODE_UPLOAD =
   "Gagal mengunggah gambar barcode. Silakan coba beberapa saat lagi.";
 
+/** Pesan saat barcode yang di-scan sudah tersimpan di Admin_Ely_Product. */
+export const DUPLICATE_BARCODE_MESSAGE =
+  "Kode barcode sudah pernah di simpan, silakan scan barcode lain.";
+
 /** Memetakan tahap error penyimpanan ke pesan popup. */
 export const INPUT_BARANG_ERROR_MESSAGES: Record<
   InputBarangSaveErrorStage,
