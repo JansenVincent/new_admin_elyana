@@ -72,6 +72,30 @@ function resolveGrandTotalUnit(
 }
 
 /**
+ * Mengubah Nomor PO menjadi nama file cetak yang aman.
+ */
+function toPrintFileName(nomorPo: string): string {
+  const fileName = nomorPo.trim().replace(/[\\/:*?"<>|]/g, "_");
+  return fileName || "Surat-Jalan";
+}
+
+/**
+ * Delapan baris titik sebagai pemisah kop dan detail penerima.
+ */
+function DotSeparatorRows() {
+  return (
+    <div className="my-4 flex flex-col gap-1.5" aria-hidden="true">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="border-b border-dotted border-blue-800"
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
  * Ikon logo sementara sampai asset resmi tersedia.
  */
 function DefaultLogo() {
@@ -112,14 +136,26 @@ export default function SuratJalanPrintPreview({
   const grandTotalUnit = resolveGrandTotalUnit(printDocument.lines);
 
   /**
-   * Membuka dialog cetak browser, setara dengan Ctrl+P.
+   * Membuka dialog cetak browser dengan nama file sesuai Nomor PO.
    */
   function handlePrint() {
+    const previousTitle = document.title;
+    document.title = toPrintFileName(printDocument.nomor_po);
+
+    /**
+     * Mengembalikan judul halaman setelah dialog cetak ditutup.
+     */
+    function restoreTitle() {
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+    }
+
+    window.addEventListener("afterprint", restoreTitle);
     window.print();
   }
 
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-slate-900/50 px-4 py-6">
+    <div className="surat-jalan-print-backdrop fixed inset-0 z-[70] overflow-y-auto bg-slate-900/50 px-4 py-6">
       <article className="surat-jalan-print-root mx-auto w-full max-w-4xl bg-white px-6 py-8 text-blue-950 shadow-2xl sm:px-10">
         <header className="grid grid-cols-[auto_1fr_auto] items-start gap-4">
           <DefaultLogo />
@@ -138,7 +174,9 @@ export default function SuratJalanPrintPreview({
           <div className="hidden w-20 sm:block" aria-hidden="true" />
         </header>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <DotSeparatorRows />
+
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1 text-sm">
             <p>
               <span className="font-semibold">Kepada Yth :</span>{" "}
@@ -213,7 +251,7 @@ export default function SuratJalanPrintPreview({
                     <td className="border border-blue-800 px-2 py-1.5 text-center">
                       {formatQtyLabel(line.kuantitas_beli, line.satuan_kuantitas)}
                     </td>
-                    <td className="border border-blue-800 px-2 py-1.5">
+                    <td className="border border-blue-800 px-2 py-1.5 text-center">
                       {line.keterangan?.trim() ?? ""}
                     </td>
                   </tr>
@@ -235,28 +273,14 @@ export default function SuratJalanPrintPreview({
           </table>
         </div>
 
-        <footer className="mt-8 grid gap-8 text-sm sm:grid-cols-2">
-          <div>
-            <p className="font-semibold">Hormat Kami,</p>
-            <br />
-            <br />
-            <br />
-            <br />
-            <br />
-            <p className="font-semibold">{printDocument.nama_toko || "-"}</p>
-            <p>{printDocument.nama_pemilik || "-"}</p>
-          </div>
-          <div className="sm:text-center">
-            <p className="font-semibold">Penerima,</p>
-            <br />
-            <br />
-            <br />
-            <br />
-            <br />
-            <p className="mx-auto w-48 border-t border-blue-900 pt-1">
-              Nama Jelas dan Stempel
-            </p>
-          </div>
+        <footer className="mt-8 grid grid-cols-2 items-end text-sm">
+          <p className="font-semibold">Hormat Kami,</p>
+          <p className="text-center font-semibold">Penerima,</p>
+          <div className="col-span-2 h-24" aria-hidden="true" />
+          <p className="font-semibold">{printDocument.nama_toko || "-"}</p>
+          <p className="text-center">( ____________________ )</p>
+          <p className="mt-1">{printDocument.nama_pemilik || "-"}</p>
+          <p className="mt-1 text-center">Nama Jelas dan Stempel</p>
         </footer>
       </article>
 
