@@ -58,6 +58,19 @@ import {
   slugifyProductName,
 } from "@/shared/utils/productSlug";
 
+/**
+ * Menyusun filter My Product agar kata kunci cocok dengan nama barang atau barcode.
+ */
+function buildMyProductSearchFilter(keyword: string): string | null {
+  const safeKeyword = keyword.replace(/[%_,()"\\]/g, "").trim();
+
+  if (!safeKeyword) {
+    return null;
+  }
+
+  return `nama_barang.ilike.%${safeKeyword}%,barcode.ilike.%${safeKeyword}%`;
+}
+
 /** State insert sementara untuk rollback penambahan harga My Product. */
 interface AddHargaInsertState {
   hargaIds: string[];
@@ -340,8 +353,21 @@ export class SupabaseProductRepository implements ProductRepository {
         .eq("status_product", PRODUCT_STATUS_AVAILABLE)
         .order("nama_barang", { ascending: true });
 
-      if (params.search?.trim()) {
-        query = query.ilike("nama_barang", `%${params.search.trim()}%`);
+      const searchKeyword = params.search?.trim() ?? "";
+      if (searchKeyword) {
+        const searchFilter = buildMyProductSearchFilter(searchKeyword);
+
+        if (!searchFilter) {
+          return {
+            success: true,
+            products: [],
+            total: 0,
+            page: 1,
+            totalPages: 1,
+          };
+        }
+
+        query = query.or(searchFilter);
       }
 
       const { data, error, count } = await query.range(from, to);

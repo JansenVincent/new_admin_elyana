@@ -71,6 +71,42 @@ export default function MyProductList() {
   }, [searchQuery]);
 
   /**
+   * Menerapkan pencarian nama barang atau barcode tanpa menunggu debounce.
+   */
+  function applySearchImmediately(value: string) {
+    const keyword = value.replace(/[\r\n]/g, "").trim();
+    setSearchQuery(keyword);
+    setDebouncedSearch(keyword);
+    setPage(1);
+  }
+
+  /**
+   * Mengisi textfield pencarian. Enter dari alat scan langsung menjalankan pencarian.
+   */
+  function handleSearchChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const rawValue = event.target.value;
+
+    if (/[\r\n]/.test(rawValue)) {
+      applySearchImmediately(rawValue);
+      return;
+    }
+
+    setSearchQuery(rawValue);
+  }
+
+  /**
+   * Menjalankan pencarian segera saat alat scan mengirim Enter.
+   */
+  function handleSearchKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") {
+      return;
+    }
+
+    event.preventDefault();
+    applySearchImmediately(searchQuery);
+  }
+
+  /**
    * Mengambil daftar product dari database dengan paginasi dan pencarian.
    */
   const fetchProducts = useCallback(async () => {
@@ -132,10 +168,14 @@ export default function MyProductList() {
               id="searchProduct"
               type="text"
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              onChange={handleSearchChange}
+              onKeyDown={handleSearchKeyDown}
               placeholder="Cari nama barang..."
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition focus:border-slate-500 focus:bg-white focus:ring-2 focus:ring-slate-200"
             />
+            <p className="mt-2 text-xs text-slate-500">
+              Ketik nama barang, atau scan barcode saat kursor berada di kolom ini.
+            </p>
           </div>
 
           {!isLoading && products.length === 0 && (
