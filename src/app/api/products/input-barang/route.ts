@@ -9,18 +9,29 @@ import { getTodayWibDateInputValue } from "@/shared/utils/timestamp";
  */
 export async function POST(request: Request) {
   try {
-    const formData = await request.formData();
+    const body = (await request.json()) as {
+      namaBarang?: string;
+      jenis?: ProductJenis;
+      jumlahBarang?: number;
+      satuanBarang?: string;
+      tanggalMasuk?: string;
+      keteranganBarang?: string;
+      username?: string;
+      name?: string;
+      barcode?: string;
+      priceRows?: Array<{ cust_id: string; currency: string; harga: number }>;
+    };
 
-    const namaBarang = String(formData.get("namaBarang") ?? "").trim();
-    const jenis = String(formData.get("jenis") ?? "") as ProductJenis;
-    const jumlahBarang = Number(formData.get("jumlahBarang"));
-    const satuanBarang = String(formData.get("satuanBarang") ?? "").trim();
-    const tanggalMasuk = String(formData.get("tanggalMasuk") ?? "");
-    const keteranganBarang = String(formData.get("keteranganBarang") ?? "").trim();
-    const username = String(formData.get("username") ?? "").trim();
-    const name = String(formData.get("name") ?? "").trim();
-    const barcodeImage = formData.get("barcodeImage");
-    const priceRowsRaw = formData.get("priceRows");
+    const namaBarang = String(body.namaBarang ?? "").trim();
+    const jenis = String(body.jenis ?? "") as ProductJenis;
+    const jumlahBarang = Number(body.jumlahBarang);
+    const satuanBarang = String(body.satuanBarang ?? "").trim();
+    const tanggalMasuk = String(body.tanggalMasuk ?? "");
+    const keteranganBarang = String(body.keteranganBarang ?? "").trim();
+    const username = String(body.username ?? "").trim();
+    const name = String(body.name ?? "").trim();
+    const barcode = String(body.barcode ?? "").trim();
+    const priceRowsRaw = body.priceRows;
 
     if (
       !namaBarang ||
@@ -34,7 +45,7 @@ export async function POST(request: Request) {
       !keteranganBarang ||
       !username ||
       !name ||
-      !(barcodeImage instanceof File)
+      !barcode
     ) {
       return NextResponse.json(
         { success: false, error: "Data form tidak valid" },
@@ -42,21 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    let priceRows: Array<{ cust_id: string; currency: string; harga: number }> =
-      [];
-
-    try {
-      priceRows = JSON.parse(String(priceRowsRaw ?? "[]")) as Array<{
-        cust_id: string;
-        currency: string;
-        harga: number;
-      }>;
-    } catch {
-      return NextResponse.json(
-        { success: false, error: "Format data harga tidak valid" },
-        { status: 400 }
-      );
-    }
+    const priceRows = Array.isArray(priceRowsRaw) ? priceRowsRaw : [];
 
     if (
       !Array.isArray(priceRows) ||
@@ -83,7 +80,7 @@ export async function POST(request: Request) {
       tanggalMasuk,
       keteranganBarang,
       priceRows,
-      barcodeImage,
+      barcode,
       username,
       name,
     });

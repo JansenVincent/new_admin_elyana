@@ -7,6 +7,7 @@ import type {
   PriceRowInput,
   ProductJenis,
 } from "@/domain/entities/InputBarang";
+import BarcodeScanDialog from "@/presentation/components/product/BarcodeScanDialog";
 import CustomSelect from "@/presentation/components/ui/CustomSelect";
 import ConfirmDialog from "@/presentation/components/ui/ConfirmDialog";
 import ErrorPopup from "@/presentation/components/ui/ErrorPopup";
@@ -22,14 +23,13 @@ import {
   MAX_KETERANGAN_LENGTH,
   MAX_SATUAN_BARANG_LENGTH,
   PRODUCT_JENIS_OPTIONS,
-  SUPPORTED_BARCODE_IMAGE_EXTENSIONS,
 } from "@/shared/constants/product";
 import { formInputClassName, nominalInputClassName } from "@/shared/constants/formInput";
 import {
   getStep1FieldError,
   getStep2FieldError,
   hasNoErrors,
-  validateBarcodeImage,
+  validateBarcodeText,
   validatePriceRow,
   validateStep1,
   validateStep2,
@@ -61,29 +61,6 @@ function createEmptyPriceRow(): PriceRowInput {
 }
 
 /**
- * Ikon upload untuk area unggah gambar barcode.
- */
-function UploadIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      className="mx-auto h-10 w-10 text-slate-400"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-      />
-    </svg>
-  );
-}
-
-/**
  * Ikon tong sampah untuk menghapus baris harga customer.
  */
 function TrashIcon() {
@@ -111,7 +88,6 @@ function TrashIcon() {
  */
 export default function InputStockForm() {
   const { user } = useAuthSession();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const customersFetchedRef = useRef(false);
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -127,11 +103,8 @@ export default function InputStockForm() {
     []
   );
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
-  const [barcodeImage, setBarcodeImage] = useState<File | null>(null);
-  const [barcodePreviewUrl, setBarcodePreviewUrl] = useState<string | null>(
-    null
-  );
-  const [barcodeError, setBarcodeError] = useState<string | undefined>();
+  const [barcode, setBarcode] = useState("");
+  const [showScanDialog, setShowScanDialog] = useState(false);
   const {
     handleFieldBlur,
     getFieldError,
@@ -144,7 +117,6 @@ export default function InputStockForm() {
   const [blurredPriceFields, setBlurredPriceFields] = useState<
     Record<string, Set<string>>
   >({});
-  const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const [showErrorPopup, setShowErrorPopup] = useState(false);
@@ -171,8 +143,8 @@ export default function InputStockForm() {
     [priceRows]
   );
   const step4Errors = useMemo(
-    () => validateBarcodeImage(barcodeImage),
-    [barcodeImage]
+    () => validateBarcodeText(barcode),
+    [barcode]
   );
 
   const isStep1Valid = hasNoErrors(step1Errors);
@@ -311,59 +283,24 @@ export default function InputStockForm() {
   }, [currentStep, loadActiveCustomers, priceRows.length]);
 
   /**
-   * Mengatur preview URL saat file barcode berubah.
+   * Membuka popup scan saat pengguna masuk ke step Barcode.
    */
   useEffect(() => {
-    if (!barcodeImage) {
-      setBarcodePreviewUrl(null);
+    if (currentStep === 4) {
+      setShowScanDialog(true);
       return;
     }
 
-    const previewUrl = URL.createObjectURL(barcodeImage);
-    setBarcodePreviewUrl(previewUrl);
-
-    return () => {
-      URL.revokeObjectURL(previewUrl);
-    };
-  }, [barcodeImage]);
+    setShowScanDialog(false);
+  }, [currentStep]);
 
   /**
-   * Memproses file gambar barcode yang dipilih pengguna.
+   * Menyimpan hasil scan ke textfield lalu menutup popup.
    */
-  const handleBarcodeFile = useCallback((file: File | null) => {
-    if (!file) {
-      return;
-    }
-
-    const errors = validateBarcodeImage(file);
-    setBarcodeError(errors.barcodeImage);
-
-    if (hasNoErrors(errors)) {
-      setBarcodeImage(file);
-    } else {
-      setBarcodeImage(null);
-    }
+  const handleBarcodeScanned = useCallback((value: string) => {
+    setBarcode(value.trim());
+    setShowScanDialog(false);
   }, []);
-
-  /**
-   * Menangani pemilihan file dari input file.
-   */
-  function handleFileInputChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
-    handleBarcodeFile(file);
-    event.target.value = "";
-  }
-
-  /**
-   * Menangani drop file pada area upload.
-   */
-  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setIsDragging(false);
-
-    const file = event.dataTransfer.files[0] ?? null;
-    handleBarcodeFile(file);
-  }
 
   /**
    * Memperbarui nominal harga dengan input angka saja (maks. 2 desimal).
@@ -486,8 +423,8 @@ export default function InputStockForm() {
     setTanggalMasuk(getTodayWibDateInputValue());
     setKeteranganBarang("");
     setPriceRows([]);
-    setBarcodeImage(null);
-    setBarcodeError(undefined);
+    setBarcode("");
+    setShowScanDialog(false);
     resetValidation();
     setPriceRowErrors({});
     setBlurredPriceFields({});
@@ -504,18 +441,17 @@ export default function InputStockForm() {
     const errors = {
       ...validateStep1(step1Values),
       ...validateStep2(keteranganBarang),
-      ...validateBarcodeImage(barcodeImage),
+      ...validateBarcodeText(barcode),
     };
     const step3Result = validateStep3(priceRows);
 
     applySubmitErrors(errors);
     markAllPriceRowsTouched(step3Result.rowErrors);
-    setBarcodeError(errors.barcodeImage);
 
     if (
       !hasNoErrors(errors) ||
       !step3Result.isValid ||
-      !barcodeImage ||
+      !barcode.trim() ||
       !jenis ||
       !user
     ) {
@@ -531,7 +467,7 @@ export default function InputStockForm() {
   async function handleConfirmSave() {
     setShowSaveConfirm(false);
 
-    if (!barcodeImage || !jenis || !user) {
+    if (!barcode.trim() || !jenis || !user) {
       return;
     }
 
@@ -549,7 +485,7 @@ export default function InputStockForm() {
         currency: row.currency,
         harga: Number(row.harga),
       })),
-      barcodeImage,
+      barcode: barcode.trim(),
       username: user.username,
       name: user.name,
     });
@@ -959,72 +895,27 @@ export default function InputStockForm() {
 
             {currentStep === 4 && (
               <div>
-                <p className="mb-3 text-sm font-medium text-slate-700">
-                  Upload Image Barcode
-                </p>
-
-                <div
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
-                    isDragging
-                      ? "border-slate-500 bg-slate-50"
-                      : "border-slate-300 bg-slate-50/50"
-                  }`}
+                <label
+                  htmlFor="barcode"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
                 >
-                  <UploadIcon />
-                  <p className="mt-3 text-sm font-medium text-slate-700">
-                    drop a file here
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    File Supported {SUPPORTED_BARCODE_IMAGE_EXTENSIONS}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Maximum Size 5MB
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="mt-4 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                  >
-                    Choose Image
-                  </button>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleFileInputChange}
-                  />
-                </div>
-
-                {barcodeError && (
-                  <p className="mt-2 text-sm text-red-600">
-                    {barcodeError}
-                  </p>
-                )}
-
-                {barcodePreviewUrl && (
-                  <div className="mt-4">
-                    <p className="mb-2 text-sm font-medium text-slate-700">
-                      Preview Barcode
-                    </p>
-                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={barcodePreviewUrl}
-                        alt="Preview barcode"
-                        className="mx-auto max-h-64 w-full object-contain"
-                      />
-                    </div>
-                  </div>
-                )}
+                  Barcode
+                </label>
+                <input
+                  id="barcode"
+                  type="text"
+                  value={barcode}
+                  readOnly
+                  placeholder="Hasil scan akan muncul di sini"
+                  className={`${inputClassName} cursor-default bg-slate-100`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowScanDialog(true)}
+                  className="mt-4 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Ulangi Scan
+                </button>
               </div>
             )}
           </div>
@@ -1056,6 +947,11 @@ export default function InputStockForm() {
           </div>
         </div>
       </section>
+
+      <BarcodeScanDialog
+        visible={showScanDialog && currentStep === 4}
+        onScanned={handleBarcodeScanned}
+      />
 
       <ConfirmDialog
         visible={showSaveConfirm}

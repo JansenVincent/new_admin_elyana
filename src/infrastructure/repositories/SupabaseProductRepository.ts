@@ -34,12 +34,9 @@ import {
   HISTORI_HARGA_TABLE,
   HISTORI_KELUAR_TABLE,
   HISTORI_MASUK_TABLE,
-  INPUT_BARANG_ERROR_BARCODE_BUCKET,
-  INPUT_BARANG_ERROR_BARCODE_UPLOAD,
   INPUT_BARANG_ERROR_MESSAGES,
   UPDATE_KUANTITAS_ERROR_MESSAGES,
   UPDATE_HARGA_ERROR_MESSAGES,
-  PRODUCT_BARCODE_BUCKET,
   PRODUCT_STATUS_AVAILABLE,
   PRODUCT_STATUS_NOT_AVAILABLE,
   PRODUCT_TABLE,
@@ -69,7 +66,6 @@ interface AddHargaInsertState {
 
 /** State insert sementara untuk rollback jika salah satu step gagal. */
 interface InputBarangInsertState {
-  barcodeStoragePath?: string;
   productId?: string;
   hargaIds: string[];
   histHargaIds: string[];
@@ -79,48 +75,6 @@ interface InputBarangInsertState {
  * Implementasi ProductRepository menggunakan Supabase service role (server-side only).
  */
 export class SupabaseProductRepository implements ProductRepository {
-  /**
-   * Mengunggah gambar barcode ke Supabase Storage dan mengembalikan URL publik.
-   */
-  private async uploadBarcodeImage(
-    file: File,
-    username: string
-  ): Promise<{ url: string; storagePath: string } | { error: string }> {
-    const supabase = getSupabaseServerClient();
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const uniqueName = `${username}-${Date.now()}-${crypto.randomUUID()}.${extension}`;
-    const storagePath = `barcodes/${uniqueName}`;
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    const { error: uploadError } = await supabase.storage
-      .from(PRODUCT_BARCODE_BUCKET)
-      .upload(storagePath, buffer, {
-        cacheControl: "3600",
-        upsert: false,
-        contentType: file.type,
-      });
-
-    if (uploadError) {
-      return { error: uploadError.message };
-    }
-
-    const { data } = supabase.storage
-      .from(PRODUCT_BARCODE_BUCKET)
-      .getPublicUrl(storagePath);
-
-    return { url: data.publicUrl, storagePath };
-  }
-
-  /**
-   * Menghapus file barcode dari storage saat rollback.
-   */
-  private async deleteBarcodeImage(storagePath: string): Promise<void> {
-    const supabase = getSupabaseServerClient();
-    await supabase.storage.from(PRODUCT_BARCODE_BUCKET).remove([storagePath]);
-  }
-
   /**
    * Menghasilkan slug_id unik untuk product baru.
    */
@@ -171,10 +125,6 @@ export class SupabaseProductRepository implements ProductRepository {
         .from(PRODUCT_TABLE)
         .delete()
         .eq("product_id", state.productId);
-    }
-
-    if (state.barcodeStoragePath) {
-      await this.deleteBarcodeImage(state.barcodeStoragePath);
     }
   }
 
@@ -237,29 +187,6 @@ export class SupabaseProductRepository implements ProductRepository {
     };
 
     try {
-      const uploadResult = await this.uploadBarcodeImage(
-        input.barcodeImage,
-        input.username
-      );
-
-      if ("error" in uploadResult) {
-        const uploadMessage = uploadResult.error.toLowerCase();
-
-        if (uploadMessage.includes("bucket not found")) {
-          return {
-            success: false,
-            error: INPUT_BARANG_ERROR_BARCODE_BUCKET,
-          };
-        }
-
-        return {
-          success: false,
-          error: INPUT_BARANG_ERROR_BARCODE_UPLOAD,
-        };
-      }
-
-      insertState.barcodeStoragePath = uploadResult.storagePath;
-
       const supabase = getSupabaseServerClient();
       const now = new Date();
       let savedSlugId = "";
@@ -276,7 +203,7 @@ export class SupabaseProductRepository implements ProductRepository {
             kuantitas: input.jumlahBarang,
             satuan_kuantitas: input.satuanBarang.trim(),
             keterangan: input.keteranganBarang.trim(),
-            barcode: uploadResult.url,
+            barcode: input.barcode.trim(),
           })
           .select("product_id, slug_id")
           .single();

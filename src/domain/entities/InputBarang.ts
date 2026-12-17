@@ -33,7 +33,7 @@ export interface SaveInputBarangInput {
     currency: string;
     harga: number;
   }>;
-  barcodeImage: File;
+  barcode: string;
   username: string;
   name: string;
 }

@@ -55,25 +55,14 @@ export class ProductService {
       currency: string;
       harga: number;
     }>;
-    barcodeImage: File;
+    barcode: string;
     username: string;
     name: string;
   }): Promise<SaveInputBarangResult> {
-    const formData = new FormData();
-    formData.append("namaBarang", input.namaBarang);
-    formData.append("jenis", input.jenis);
-    formData.append("jumlahBarang", String(input.jumlahBarang));
-    formData.append("satuanBarang", input.satuanBarang);
-    formData.append("tanggalMasuk", input.tanggalMasuk);
-    formData.append("keteranganBarang", input.keteranganBarang);
-    formData.append("priceRows", JSON.stringify(input.priceRows));
-    formData.append("username", input.username);
-    formData.append("name", input.name);
-    formData.append("barcodeImage", input.barcodeImage);
-
     const response = await fetch("/api/products/input-barang", {
       method: "POST",
-      body: formData,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
     });
 
     return (await response.json()) as SaveInputBarangResult;

@@ -163,22 +163,13 @@ export function validateStep3(priceRows: PriceRowInput[]): {
 }
 
 /**
- * Memvalidasi file gambar barcode pada step 4.
+ * Memvalidasi teks barcode hasil scan pada step 4.
  */
-export function validateBarcodeImage(file: File | null): Record<string, string> {
+export function validateBarcodeText(value: string): Record<string, string> {
   const errors: Record<string, string> = {};
 
-  if (!file) {
-    errors.barcodeImage = "Gambar barcode wajib diunggah.";
-    return errors;
-  }
-
-  if (!file.type.startsWith("image/")) {
-    errors.barcodeImage = "File harus berupa gambar.";
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    errors.barcodeImage = "Ukuran file maksimal 5MB.";
+  if (!isNonEmptyString(value)) {
+    errors.barcode = "Barcode wajib diisi dari hasil scan.";
   }
 
   return errors;
