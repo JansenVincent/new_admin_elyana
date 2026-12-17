@@ -7,7 +7,7 @@ import type {
   SuratJalanPoOption,
   SuratJalanPrintDocument,
 } from "@/domain/entities/SuratJalan";
-import SuratJalanPrintPreview from "@/presentation/components/product/SuratJalanPrintPreview";
+import SuratJalanPrintPreview from "@/presentation/components/surat-jalan/SuratJalanPrintPreview";
 import CustomSelect from "@/presentation/components/ui/CustomSelect";
 import ErrorPopup from "@/presentation/components/ui/ErrorPopup";
 import LoadingOverlay from "@/presentation/components/ui/LoadingOverlay";
