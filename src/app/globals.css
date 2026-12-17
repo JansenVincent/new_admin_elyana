@@ -10,3 +10,27 @@ body {
   color: var(--foreground);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .surat-jalan-print-root,
+  .surat-jalan-print-root * {
+    visibility: visible;
+  }
+
+  .surat-jalan-print-root {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+
+  .surat-jalan-no-print {
+    display: none !important;
+  }
+}

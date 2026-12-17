@@ -66,7 +66,6 @@ const navItems: NavItem[] = [
   },
   {
     label: "Surat Jalan",
-    href: "/surat-jalan",
     icon: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -84,6 +83,10 @@ const navItems: NavItem[] = [
         />
       </svg>
     ),
+    children: [
+      { label: "Create", href: "/surat-jalan/create" },
+      { label: "Print", href: "/surat-jalan/print" },
+    ],
   },
   {
     label: "Account",
@@ -233,6 +236,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     Product: pathname.startsWith("/product"),
+    "Surat Jalan": pathname.startsWith("/surat-jalan"),
     Account: pathname.startsWith("/account"),
   });
   const sidebarId = useId();
@@ -276,6 +280,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   useEffect(() => {
     if (pathname.startsWith("/product")) {
       setExpandedMenus((prev) => ({ ...prev, Product: true }));
+    }
+
+    if (pathname.startsWith("/surat-jalan")) {
+      setExpandedMenus((prev) => ({ ...prev, "Surat Jalan": true }));
     }
 
     if (pathname.startsWith("/account")) {

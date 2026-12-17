@@ -1,8 +1,8 @@
-import SuratJalanForm from "@/presentation/components/product/SuratJalanForm";
+import { redirect } from "next/navigation";
 
 /**
- * Halaman form Surat Jalan multi-step.
+ * Mengarahkan /surat-jalan ke sub-menu Create.
  */
 export default function SuratJalanPage() {
-  return <SuratJalanForm />;
+  redirect("/surat-jalan/create");
 }

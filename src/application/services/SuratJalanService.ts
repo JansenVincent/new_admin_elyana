@@ -1,5 +1,7 @@
 import type {
   GetSuratJalanOptionsResult,
+  GetSuratJalanPrintResult,
+  ListSuratJalanPoResult,
   SaveSuratJalanInput,
   SaveSuratJalanResult,
   ValidateSuratJalanHargaInput,
@@ -16,6 +18,25 @@ export class SuratJalanService {
   async getFormOptions(): Promise<GetSuratJalanOptionsResult> {
     const response = await fetch("/api/surat-jalan/options");
     return (await response.json()) as GetSuratJalanOptionsResult;
+  }
+
+  /**
+   * Mengambil daftar Nomor PO terurut menaik untuk halaman Print.
+   */
+  async listPurchaseOrders(): Promise<ListSuratJalanPoResult> {
+    const response = await fetch("/api/surat-jalan/purchase-orders");
+    return (await response.json()) as ListSuratJalanPoResult;
+  }
+
+  /**
+   * Mengambil dokumen cetak Surat Jalan untuk Nomor PO yang dipilih.
+   */
+  async getPrintDocument(poId: string): Promise<GetSuratJalanPrintResult> {
+    const searchParams = new URLSearchParams({ poId });
+    const response = await fetch(
+      `/api/surat-jalan/print?${searchParams.toString()}`
+    );
+    return (await response.json()) as GetSuratJalanPrintResult;
   }
 
   /**

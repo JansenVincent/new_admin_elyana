@@ -1,7 +1,11 @@
 import type { SuratJalanRepository } from "@/domain/repositories/SuratJalanRepository";
 import type {
   GetSuratJalanOptionsResult,
+  GetSuratJalanPrintResult,
+  ListSuratJalanPoResult,
   SaveSuratJalanInput,
+  SuratJalanPoOption,
+  SuratJalanPrintLine,
   SaveSuratJalanResult,
   SuratJalanCustomerOption,
   SuratJalanPemilikOption,
@@ -369,6 +373,158 @@ export class SupabaseSuratJalanRepository implements SuratJalanRepository {
         success: true,
         isValid: missingProductNames.length === 0,
         missingProductNames,
+      };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Terjadi kesalahan tidak terduga";
+      return { success: false, error: message };
+    }
+  }
+
+  /**
+   * Mengambil Nomor PO dari Admin_Ely_PO, diurutkan menaik.
+   */
+  async listPurchaseOrders(): Promise<ListSuratJalanPoResult> {
+    try {
+      const supabase = getSupabaseServerClient();
+      const { data, error } = await supabase
+        .from(PO_TABLE)
+        .select("po_id, nomor_po")
+        .order("nomor_po", { ascending: true });
+
+      if (error) {
+        return { success: false, error: error.message };
+      }
+
+      const purchaseOrders: SuratJalanPoOption[] = (data ?? []).map((row) => ({
+        po_id: String(row.po_id),
+        nomor_po: String(row.nomor_po ?? ""),
+      }));
+
+      return { success: true, purchaseOrders };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Terjadi kesalahan tidak terduga";
+      return { success: false, error: message };
+    }
+  }
+
+  /**
+   * Mengambil data lengkap dokumen cetak Surat Jalan untuk satu PO.
+   */
+  async getPrintDocument(poId: string): Promise<GetSuratJalanPrintResult> {
+    try {
+      const supabase = getSupabaseServerClient();
+      const { data: po, error: poError } = await supabase
+        .from(PO_TABLE)
+        .select("po_id, nomor_po, pengiriman, cust_id, toko_id, pemilik_id")
+        .eq("po_id", poId)
+        .maybeSingle();
+
+      if (poError) {
+        return { success: false, error: poError.message };
+      }
+
+      if (!po) {
+        return { success: false, error: "Nomor PO tidak ditemukan" };
+      }
+
+      const [customerResult, tokoResult, pemilikResult, sjResult, detailResult] =
+        await Promise.all([
+          supabase
+            .from(CUSTOMER_TABLE)
+            .select("cust_name, front_code, back_code")
+            .eq("cust_id", po.cust_id)
+            .maybeSingle(),
+          supabase
+            .from(TOKO_TABLE)
+            .select("nama_toko, keterangan_toko, alamat_toko")
+            .eq("toko_id", po.toko_id)
+            .maybeSingle(),
+          supabase
+            .from(PEMILIK_TABLE)
+            .select("nama_pemilik, nomor_whatsapp")
+            .eq("pemilik_id", po.pemilik_id)
+            .maybeSingle(),
+          supabase
+            .from(SURAT_JALAN_TABLE)
+            .select("nomor_sj, tanggal_sj")
+            .eq("po_id", poId)
+            .order("tanggal_sj", { ascending: false })
+            .limit(1),
+          supabase
+            .from(DETAIL_PENJUALAN_TABLE)
+            .select("product_id, kuantitas_beli")
+            .eq("po_id", poId),
+        ]);
+
+      const relatedError =
+        customerResult.error ??
+        tokoResult.error ??
+        pemilikResult.error ??
+        sjResult.error ??
+        detailResult.error;
+
+      if (relatedError) {
+        return { success: false, error: relatedError.message };
+      }
+
+      const detailRows = detailResult.data ?? [];
+      const productIds = [
+        ...new Set(detailRows.map((row) => String(row.product_id))),
+      ];
+
+      const productResult =
+        productIds.length === 0
+          ? { data: [], error: null }
+          : await supabase
+              .from(PRODUCT_TABLE)
+              .select("product_id, nama_barang, satuan_kuantitas, keterangan")
+              .in("product_id", productIds);
+
+      if (productResult.error) {
+        return { success: false, error: productResult.error.message };
+      }
+
+      const productById = new Map(
+        (productResult.data ?? []).map((row) => [String(row.product_id), row])
+      );
+
+      const lines: SuratJalanPrintLine[] = detailRows.map((row) => {
+        const product = productById.get(String(row.product_id));
+        return {
+          nama_barang: String(product?.nama_barang ?? ""),
+          kuantitas_beli: Number(row.kuantitas_beli),
+          satuan_kuantitas: String(product?.satuan_kuantitas ?? ""),
+          keterangan: product?.keterangan ? String(product.keterangan) : null,
+        };
+      });
+
+      const suratJalan = sjResult.data?.[0];
+
+      return {
+        success: true,
+        document: {
+          nama_toko: String(tokoResult.data?.nama_toko ?? ""),
+          keterangan_toko: tokoResult.data?.keterangan_toko
+            ? String(tokoResult.data.keterangan_toko)
+            : null,
+          alamat_toko: String(tokoResult.data?.alamat_toko ?? ""),
+          nomor_whatsapp: pemilikResult.data?.nomor_whatsapp
+            ? String(pemilikResult.data.nomor_whatsapp)
+            : null,
+          nama_pemilik: String(pemilikResult.data?.nama_pemilik ?? ""),
+          cust_name: String(customerResult.data?.cust_name ?? ""),
+          front_code: String(customerResult.data?.front_code ?? ""),
+          back_code: String(customerResult.data?.back_code ?? ""),
+          nomor_po: String(po.nomor_po ?? ""),
+          pengiriman: po.pengiriman ? String(po.pengiriman) : null,
+          tanggal_sj: suratJalan?.tanggal_sj
+            ? String(suratJalan.tanggal_sj)
+            : null,
+          nomor_sj: suratJalan?.nomor_sj ? String(suratJalan.nomor_sj) : null,
+          lines,
+        },
       };
     } catch (err) {
       const message =
