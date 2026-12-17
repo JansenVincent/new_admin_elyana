@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { suratJalanService } from "@/application/services/SuratJalanService";
 import type {
   SuratJalanPoOption,
@@ -15,6 +16,8 @@ import LoadingOverlay from "@/presentation/components/ui/LoadingOverlay";
  * Halaman Print Surat Jalan untuk memilih Nomor PO.
  */
 export default function SuratJalanPrintForm() {
+  const searchParams = useSearchParams();
+  const autoOpenedPoIdRef = useRef("");
   const [purchaseOrders, setPurchaseOrders] = useState<SuratJalanPoOption[]>(
     []
   );
@@ -54,17 +57,17 @@ export default function SuratJalanPrintForm() {
   }, [loadPurchaseOrders]);
 
   /**
-   * Membuka pratinjau cetak untuk Nomor PO yang dipilih.
+   * Mengambil dokumen cetak lalu membuka pratinjau.
    */
-  async function handleViewDocument() {
-    if (!poId) {
+  const openPrintPreview = useCallback(async (selectedPoId: string) => {
+    if (!selectedPoId) {
       return;
     }
 
     setIsLoadingDocument(true);
     setShowError(false);
 
-    const result = await suratJalanService.getPrintDocument(poId);
+    const result = await suratJalanService.getPrintDocument(selectedPoId);
 
     setIsLoadingDocument(false);
 
@@ -75,6 +78,25 @@ export default function SuratJalanPrintForm() {
     }
 
     setPrintDocument(result.document);
+  }, []);
+
+  useEffect(() => {
+    const requestedPoId = searchParams.get("poId")?.trim() ?? "";
+
+    if (!requestedPoId || isLoading || autoOpenedPoIdRef.current === requestedPoId) {
+      return;
+    }
+
+    autoOpenedPoIdRef.current = requestedPoId;
+    setPoId(requestedPoId);
+    void openPrintPreview(requestedPoId);
+  }, [isLoading, openPrintPreview, searchParams]);
+
+  /**
+   * Membuka pratinjau cetak untuk Nomor PO yang dipilih.
+   */
+  function handleViewDocument() {
+    void openPrintPreview(poId);
   }
 
   return (

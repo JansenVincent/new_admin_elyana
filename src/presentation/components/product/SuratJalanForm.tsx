@@ -102,6 +102,7 @@ export default function SuratJalanForm() {
   const [showErrorPopup, setShowErrorPopup] = useState(false);
   const [errorMessage, setErrorMessage] = useState(SURAT_JALAN_SAVE_ERROR_MESSAGE);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [savedPoId, setSavedPoId] = useState("");
   const [showHargaWarning, setShowHargaWarning] = useState(false);
   const [hargaWarningProducts, setHargaWarningProducts] = useState<string[]>(
     []
@@ -425,6 +426,19 @@ export default function SuratJalanForm() {
   }
 
   /**
+   * Membuka halaman Print dengan Nomor PO yang baru disimpan.
+   */
+  function handleViewSavedSuratJalan() {
+    if (!savedPoId) {
+      return;
+    }
+
+    router.push(
+      `/surat-jalan/print?poId=${encodeURIComponent(savedPoId)}`
+    );
+  }
+
+  /**
    * Mereset seluruh form ke kondisi awal.
    */
   function resetForm() {
@@ -440,6 +454,7 @@ export default function SuratJalanForm() {
     resetDownstreamSteps();
     resetValidation();
     setShowSuccess(false);
+    setSavedPoId("");
     fetchOptions();
   }
 
@@ -484,6 +499,7 @@ export default function SuratJalanForm() {
     setIsSaving(false);
 
     if (result.success) {
+      setSavedPoId(result.po_id ?? "");
       setShowSuccess(true);
       return;
     }
@@ -1163,6 +1179,15 @@ export default function SuratJalanForm() {
               >
                 Buat Surat Jalan Baru
               </button>
+              {savedPoId && (
+                <button
+                  type="button"
+                  onClick={handleViewSavedSuratJalan}
+                  className="mt-3 w-full rounded-xl border border-slate-300 bg-white py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  Lihat Surat Jalan
+                </button>
+              )}
             </div>
           </div>
         </div>
