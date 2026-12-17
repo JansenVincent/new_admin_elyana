@@ -25,6 +25,7 @@ export interface SuratJalanPemilikOption {
 export interface SuratJalanProductOption {
   product_id: string;
   nama_barang: string;
+  barcode: string;
   kuantitas: number;
   satuan_kuantitas: string;
   keterangan: string | null;

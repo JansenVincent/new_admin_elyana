@@ -7,6 +7,10 @@ interface BarcodeScanDialogProps {
   visible: boolean;
   /** Dipanggil saat scanner selesai mengirim string barcode. */
   onScanned: (value: string) => void;
+  /** Label tombol di bawah instruksi scan. */
+  actionLabel?: string;
+  /** Dipanggil saat tombol aksi ditekan. */
+  onAction?: () => void;
 }
 
 /**
@@ -42,6 +46,8 @@ function ScanIcon() {
 export default function BarcodeScanDialog({
   visible,
   onScanned,
+  actionLabel,
+  onAction,
 }: BarcodeScanDialogProps) {
   const onScannedRef = useRef(onScanned);
 
@@ -137,6 +143,15 @@ export default function BarcodeScanDialog({
         <p className="mt-2 text-sm leading-relaxed text-slate-500">
           Arahkan alat scan ke barcode. Hasil scan akan terisi otomatis.
         </p>
+        {actionLabel && onAction && (
+          <button
+            type="button"
+            onClick={onAction}
+            className="mt-6 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            {actionLabel}
+          </button>
+        )}
       </div>
     </div>
   );

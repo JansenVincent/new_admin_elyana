@@ -11,6 +11,8 @@ interface WarningDialogProps {
   primaryLabel?: string;
   /** Callback saat tombol aksi utama ditekan. */
   onPrimaryAction?: () => void;
+  /** Menyembunyikan tombol tutup jika hanya satu aksi yang diperlukan. */
+  hideCloseButton?: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export default function WarningDialog({
   onClose,
   primaryLabel,
   onPrimaryAction,
+  hideCloseButton = false,
 }: WarningDialogProps) {
   if (!visible) {
     return null;
@@ -69,13 +72,15 @@ export default function WarningDialog({
                 {primaryLabel}
               </button>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              Tutup
-            </button>
+            {!hideCloseButton && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                Tutup
+              </button>
+            )}
           </div>
         </div>
       </div>

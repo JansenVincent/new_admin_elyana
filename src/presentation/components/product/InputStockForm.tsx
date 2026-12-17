@@ -303,6 +303,14 @@ export default function InputStockForm() {
   }, []);
 
   /**
+   * Menutup popup scan dan kembali ke step Input Harga.
+   */
+  function handleScanBackToPrice() {
+    setShowScanDialog(false);
+    setCurrentStep(3);
+  }
+
+  /**
    * Memperbarui nominal harga dengan input angka saja (maks. 2 desimal).
    */
   function updatePriceRowHarga(rowKey: string, rawValue: string) {
@@ -951,6 +959,8 @@ export default function InputStockForm() {
       <BarcodeScanDialog
         visible={showScanDialog && currentStep === 4}
         onScanned={handleBarcodeScanned}
+        actionLabel="Kembali"
+        onAction={handleScanBackToPrice}
       />
 
       <ConfirmDialog

@@ -10,6 +10,7 @@ import type {
   SuratJalanProductOption,
   SuratJalanTokoOption,
 } from "@/domain/entities/SuratJalan";
+import BarcodeScanDialog from "@/presentation/components/product/BarcodeScanDialog";
 import CustomSelect from "@/presentation/components/ui/CustomSelect";
 import ConfirmDialog from "@/presentation/components/ui/ConfirmDialog";
 import ErrorPopup from "@/presentation/components/ui/ErrorPopup";
@@ -90,6 +91,11 @@ export default function SuratJalanForm() {
   const [draftProductId, setDraftProductId] = useState("");
   const [draftKuantitas, setDraftKuantitas] = useState("1");
   const [draftError, setDraftError] = useState<string | undefined>();
+  const [showProductScan, setShowProductScan] = useState(false);
+  const [showDuplicateProductWarning, setShowDuplicateProductWarning] =
+    useState(false);
+  const [showUnknownProductWarning, setShowUnknownProductWarning] =
+    useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
@@ -131,11 +137,6 @@ export default function SuratJalanForm() {
   const selectedProductIds = useMemo(
     () => new Set(lineItems.map((item) => item.product_id)),
     [lineItems]
-  );
-
-  const availableProducts = useMemo(
-    () => products.filter((product) => !selectedProductIds.has(product.product_id)),
-    [products, selectedProductIds]
   );
 
   const draftProduct = products.find(
@@ -180,6 +181,9 @@ export default function SuratJalanForm() {
     setDraftProductId("");
     setDraftKuantitas("1");
     setDraftError(undefined);
+    setShowProductScan(false);
+    setShowDuplicateProductWarning(false);
+    setShowUnknownProductWarning(false);
     setShowHargaWarning(false);
     setHargaWarningProducts([]);
     setMaxStepReached(1);
@@ -205,6 +209,70 @@ export default function SuratJalanForm() {
 
     prevCustTokoRef.current = { custId, tokoId };
   }, [custId, tokoId]);
+
+  /**
+   * Membuka popup scan saat pengguna masuk ke Step 2 Detail Barang.
+   */
+  useEffect(() => {
+    if (currentStep === 2) {
+      setShowProductScan(true);
+      return;
+    }
+
+    setShowProductScan(false);
+  }, [currentStep]);
+
+  /**
+   * Mencocokkan hasil scan barcode dengan product yang tersedia.
+   */
+  const handleProductScanned = useCallback(
+    (barcode: string) => {
+      setShowProductScan(false);
+
+      const normalizedBarcode = barcode.trim().toLowerCase();
+      const matchedProduct = products.find(
+        (product) => product.barcode.trim().toLowerCase() === normalizedBarcode
+      );
+
+      if (!matchedProduct) {
+        setShowUnknownProductWarning(true);
+        return;
+      }
+
+      if (selectedProductIds.has(matchedProduct.product_id)) {
+        setShowDuplicateProductWarning(true);
+        return;
+      }
+
+      setDraftProductId(matchedProduct.product_id);
+      setDraftKuantitas("1");
+      setDraftError(undefined);
+    },
+    [products, selectedProductIds]
+  );
+
+  /**
+   * Menutup popup scan tanpa berpindah step.
+   */
+  function handleCloseProductScan() {
+    setShowProductScan(false);
+  }
+
+  /**
+   * Menutup peringatan product duplikat lalu membuka kembali popup scan.
+   */
+  function handleDuplicateProductOk() {
+    setShowDuplicateProductWarning(false);
+    setShowProductScan(true);
+  }
+
+  /**
+   * Menutup peringatan product tidak ditemukan lalu membuka kembali popup scan.
+   */
+  function handleUnknownProductOk() {
+    setShowUnknownProductWarning(false);
+    setShowProductScan(true);
+  }
 
   /**
    * Menangani blur field step 1 dengan validasi langsung.
@@ -308,7 +376,7 @@ export default function SuratJalanForm() {
    */
   function handleAddLineItem() {
     if (!draftProduct) {
-      setDraftError("Product harus dipilih.");
+      setDraftError("Product harus di-scan.");
       return;
     }
 
@@ -701,15 +769,14 @@ export default function SuratJalanForm() {
             {currentStep === 2 && (
               <div className="space-y-6">
                 <p className="text-sm text-slate-600">
-                  Pilih product dan isi kuantitas pembelian. Product yang sudah
-                  dipilih tidak akan muncul lagi di daftar pilihan.
+                  Scan barcode product, lalu isi kuantitas pembelian.
                 </p>
 
                 {isLoadingOptions ? (
                   <p className="py-6 text-center text-sm text-slate-500">
                     Memuat daftar product...
                   </p>
-                ) : availableProducts.length === 0 && lineItems.length === 0 ? (
+                ) : products.length === 0 && lineItems.length === 0 ? (
                   <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     Tidak ada product tersedia dengan stok.
                   </p>
@@ -718,24 +785,22 @@ export default function SuratJalanForm() {
                     <div className="grid gap-4 md:grid-cols-2">
                       <div>
                         <label
-                          htmlFor="draftProductId"
+                          htmlFor="draftProductName"
                           className="mb-1.5 block text-sm font-medium text-slate-700"
                         >
                           Product
                         </label>
-                        <CustomSelect
-                          id="draftProductId"
-                          value={draftProductId}
-                          onChange={(value) => {
-                            setDraftProductId(value);
-                            setDraftKuantitas("1");
-                            setDraftError(undefined);
-                          }}
-                          placeholder="Pilih product"
-                          options={availableProducts.map((product) => ({
-                            value: product.product_id,
-                            label: toTitleCase(product.nama_barang),
-                          }))}
+                        <input
+                          id="draftProductName"
+                          type="text"
+                          value={
+                            draftProduct
+                              ? toTitleCase(draftProduct.nama_barang)
+                              : ""
+                          }
+                          readOnly
+                          placeholder="Hasil scan product"
+                          className={`${inputClassName} cursor-default bg-slate-100`}
                         />
                       </div>
 
@@ -786,15 +851,24 @@ export default function SuratJalanForm() {
                       <p className="mt-3 text-sm text-red-600">{draftError}</p>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={handleAddLineItem}
-                      disabled={availableProducts.length === 0}
-                      className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <span className="text-base leading-none">+</span>
-                      Tambah Product
-                    </button>
+                    <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={handleAddLineItem}
+                        disabled={!draftProduct}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <span className="text-base leading-none">+</span>
+                        Tambah Product
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowProductScan(true)}
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                      >
+                        Scan Product
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -988,6 +1062,31 @@ export default function SuratJalanForm() {
           </div>
         </div>
       </section>
+
+      <BarcodeScanDialog
+        visible={showProductScan && currentStep === 2}
+        onScanned={handleProductScanned}
+        actionLabel="Tutup"
+        onAction={handleCloseProductScan}
+      />
+
+      <WarningDialog
+        visible={showDuplicateProductWarning}
+        message="Product sudah di tambahkan, silakan scan kembali product lain."
+        primaryLabel="OK"
+        hideCloseButton
+        onPrimaryAction={handleDuplicateProductOk}
+        onClose={handleDuplicateProductOk}
+      />
+
+      <WarningDialog
+        visible={showUnknownProductWarning}
+        message="Product tidak ditemukan. Silakan scan kembali."
+        primaryLabel="OK"
+        hideCloseButton
+        onPrimaryAction={handleUnknownProductOk}
+        onClose={handleUnknownProductOk}
+      />
 
       <ConfirmDialog
         visible={showSaveConfirm}

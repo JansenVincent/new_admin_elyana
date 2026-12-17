@@ -68,7 +68,7 @@ export class SupabaseSuratJalanRepository implements SuratJalanRepository {
           supabase
             .from(PRODUCT_TABLE)
             .select(
-              "product_id, nama_barang, kuantitas, satuan_kuantitas, keterangan"
+              "product_id, nama_barang, barcode, kuantitas, satuan_kuantitas, keterangan"
             )
             .eq("status_product", PRODUCT_STATUS_AVAILABLE)
             .gt("kuantitas", 0)
@@ -122,6 +122,7 @@ export class SupabaseSuratJalanRepository implements SuratJalanRepository {
         (row) => ({
           product_id: String(row.product_id),
           nama_barang: String(row.nama_barang ?? ""),
+          barcode: String(row.barcode ?? ""),
           kuantitas: Number(row.kuantitas),
           satuan_kuantitas: String(row.satuan_kuantitas ?? ""),
           keterangan: row.keterangan ? String(row.keterangan) : null,
